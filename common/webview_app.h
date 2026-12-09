@@ -43,6 +43,10 @@ public:
     // CefRefPtr<CefClient> GetDefaultClient() override;
     void OnBeforeChildProcessLaunch(CefRefPtr<CefCommandLine> command_line) override;
     void SetUnSafelyTreatInsecureOriginAsSecure(const CefString& strFilterDomain);
+    void SetRemoteAllowOrigins(const CefString& origins);
+    void SetProxyConfig(const CefString& proxyServer,
+                        const CefString& proxyBypassList,
+                        bool noProxyServer);
 
     // CefRenderProcessHandler methods.
     void OnWebKitInitialized() override;
@@ -77,7 +81,11 @@ public:
 private:
     uint32_t                        m_uMode = 1;                        //process mode
     bool                            m_bEnableGPU = false;               //enable gpu
-    CefString                       m_strFilterDomain;                  //insecure domain whitelist       
+    CefString                       m_strFilterDomain;                  //insecure domain whitelist
+    CefString                       m_strRemoteAllowOrigins;            //--remote-allow-origins
+    CefString                       m_strProxyServer;                   //--proxy-server
+    CefString                       m_strProxyBypassList;               //--proxy-bypass-list
+    bool                            m_bNoProxyServer = false;           //--no-proxy-server
 
     CefRefPtr<WebviewHandler>       m_handler;                          //webview handler for main process
     std::shared_ptr<CefJSBridge>	m_render_js_bridge;                 //js bridge for render process

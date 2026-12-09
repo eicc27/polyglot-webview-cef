@@ -2,6 +2,7 @@ import 'package:webview_cef/src/webview.dart';
 
 typedef TitleChangeCb = void Function(String title);
 typedef UrlChangeCb = void Function(String url);
+typedef PopupRequestedCb = void Function(String url);
 /* Log severity levels. from CEF include/internal/cef_types.h
   0:default logging (currently info logging)
   1:verbose logging or debug logging
@@ -23,6 +24,7 @@ class WebviewEventsListener {
   OnConsoleMessage? onConsoleMessage;
   LoadStartCb? onLoadStart;
   LoadStopCb? onLoadEnd;
+  PopupRequestedCb? onPopupRequested;
 
   WebviewEventsListener({
     this.onTitleChanged,
@@ -30,5 +32,6 @@ class WebviewEventsListener {
     this.onConsoleMessage,
     this.onLoadStart,
     this.onLoadEnd,
+    this.onPopupRequested,
   });
 }

@@ -159,6 +159,23 @@ void WebviewApp::OnBeforeCommandLineProcessing(const CefString &process_type, Ce
 			command_line->AppendSwitchWithValue("unsafely-treat-insecure-origin-as-secure",
                 m_strFilterDomain);
 		}
+		if (!m_strRemoteAllowOrigins.empty())
+		{
+			command_line->AppendSwitchWithValue("remote-allow-origins",
+                m_strRemoteAllowOrigins);
+		}
+		if (m_bNoProxyServer)
+		{
+			command_line->AppendSwitch("no-proxy-server");
+		}
+		else if (!m_strProxyServer.empty())
+		{
+			command_line->AppendSwitchWithValue("proxy-server", m_strProxyServer);
+			if (!m_strProxyBypassList.empty())
+			{
+				command_line->AppendSwitchWithValue("proxy-bypass-list", m_strProxyBypassList);
+			}
+		}
     }
 
 #ifdef __APPLE__
@@ -220,6 +237,20 @@ void WebviewApp::OnContextInitialized()
 void WebviewApp::SetUnSafelyTreatInsecureOriginAsSecure(const CefString &strFilterDomain)
 {
     m_strFilterDomain = strFilterDomain;
+}
+
+void WebviewApp::SetRemoteAllowOrigins(const CefString& origins)
+{
+    m_strRemoteAllowOrigins = origins;
+}
+
+void WebviewApp::SetProxyConfig(const CefString& proxyServer,
+                                const CefString& proxyBypassList,
+                                bool noProxyServer)
+{
+    m_strProxyServer = proxyServer;
+    m_strProxyBypassList = proxyBypassList;
+    m_bNoProxyServer = noProxyServer;
 }
 
 void WebviewApp::OnWebKitInitialized()

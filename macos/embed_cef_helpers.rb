@@ -48,6 +48,20 @@ module WebviewCEF
       end
 
       project.save
+
+      # CocoaPods splits spaces in 'Chromium Embedded Framework' inside
+      # OTHER_LDFLAGS (`Embedded Framework -framework "Chromium"`). Restore the
+      # quoted framework flag so clang links cleanly on Xcode/CocoaPods 1.16+.
+      aggregate.xcconfigs.each_key do |config_name|
+        xcconfig_path = aggregate.xcconfig_path(config_name)
+        next unless File.exist?(xcconfig_path)
+        content = File.read(xcconfig_path)
+        fixed = content.gsub(
+          'Embedded Framework -framework "Chromium"',
+          '-framework "Chromium Embedded Framework"'
+        )
+        File.write(xcconfig_path, fixed) if fixed != content
+      end
     end
   end
 end

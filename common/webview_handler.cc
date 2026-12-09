@@ -179,7 +179,11 @@ bool WebviewHandler::OnBeforePopup(CefRefPtr<CefBrowser> browser,
                                   CefBrowserSettings& settings,
                                   CefRefPtr<CefDictionaryValue>& extra_info,
                                   bool* no_javascript_access) {
-    loadUrl(browser->GetIdentifier(), target_url);
+    if (onPopupRequestedEvent) {
+        onPopupRequestedEvent(browser->GetIdentifier(), target_url.ToString());
+    } else {
+        loadUrl(browser->GetIdentifier(), target_url);
+    }
     return true;
 }
 

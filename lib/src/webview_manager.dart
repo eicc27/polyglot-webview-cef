@@ -69,12 +69,32 @@ class WebviewManager extends ValueNotifier<bool> {
   /// the platform default, where it also keeps the process singleton lock that lets a second
   /// instance hand its request to the first one and exit. CEF only accepts an absolute path, a
   /// relative one is resolved against the working directory of the process.
-  Future<void> initialize({String? userAgent, String? rootCachePath}) async {
+  Future<void> initialize({
+    String? userAgent,
+    String? rootCachePath,
+    int? remoteDebuggingPort,
+    String? proxyServer,
+    String? proxyBypassList,
+    bool noProxyServer = false,
+    bool allowRemoteOrigins = true,
+  }) async {
     _creatingCompleter = Completer<void>();
     try {
       final Map<String, String> settings = <String, String>{
         if (userAgent != null && userAgent.isNotEmpty) 'userAgent': userAgent,
-        if (rootCachePath != null && rootCachePath.isNotEmpty) 'rootCachePath': rootCachePath,
+        if (rootCachePath != null && rootCachePath.isNotEmpty)
+          'rootCachePath': rootCachePath,
+        if (remoteDebuggingPort != null &&
+            remoteDebuggingPort >= 1024 &&
+            remoteDebuggingPort <= 65535)
+          'remoteDebuggingPort': remoteDebuggingPort.toString(),
+        if (proxyServer != null && proxyServer.isNotEmpty)
+          'proxyServer': proxyServer,
+        if (proxyBypassList != null && proxyBypassList.isNotEmpty)
+          'proxyBypassList': proxyBypassList,
+        if (noProxyServer) 'noProxyServer': 'true',
+        if (remoteDebuggingPort != null && allowRemoteOrigins)
+          'remoteAllowOrigins': '*',
       };
       if (settings.isNotEmpty) {
         await pluginChannel.invokeMethod('init', settings);
@@ -182,6 +202,17 @@ class WebviewManager extends ValueNotifier<bool> {
         WebViewController controller =
         _webViews[browserId] as WebViewController;
         _webViews[browserId]?.listener?.onLoadEnd?.call(controller, urlId);
+        return;
+      case 'onPopupRequested':
+        int browserId = call.arguments['browserId'] as int;
+        String url = call.arguments['url'] as String;
+        final controller = _webViews[browserId];
+        final popupCb = controller?.listener?.onPopupRequested;
+        if (popupCb != null) {
+          popupCb(url);
+        } else if (url.isNotEmpty) {
+          controller?.loadUrl(url);
+        }
         return;
       default:
     }

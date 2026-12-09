@@ -63,6 +63,7 @@ public:
     std::function<void(std::string, std::string, std::string, int browserId, std::string, std::string, bool)> onJavaScriptChannelMessage;
     std::function<void(int browserId, std::string url)> onLoadStart;
     std::function<void(int browserId, std::string url)> onLoadEnd;
+    std::function<void(int browserId, std::string url)> onPopupRequestedEvent;
     
     explicit WebviewHandler();
     ~WebviewHandler();

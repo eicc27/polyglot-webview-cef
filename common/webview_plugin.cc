@@ -4,10 +4,9 @@
 #include <include/wrapper/cef_library_loader.h>
 #endif
 
+#include <cstdlib>
 #include <math.h>
 #include <filesystem>
-#include <memory>
-#include <math.h>
 #include <memory>
 #include <thread>
 #include <iostream>
@@ -18,6 +17,11 @@ namespace webview_cef {
 	CefRefPtr<WebviewApp> app;
 	CefString userAgent;
 	CefString rootCachePath;
+	int remoteDebuggingPort = 0;
+	CefString remoteAllowOrigins;
+	CefString proxyServer;
+	CefString proxyBypassList;
+	bool noProxyServer = false;
 	bool isCefInitialized = false;
 #ifdef OS_MAC
 	std::string g_macSubprocessPath;
@@ -255,6 +259,22 @@ namespace webview_cef {
                 }
             };
 
+            m_handler->onPopupRequestedEvent = [=, this](int nBrowserId, std::string url)
+            {
+                if (m_invokeFunc)
+                {
+                    WValue* bId = webview_value_new_int(nBrowserId);
+                    WValue* uVal = webview_value_new_string(const_cast<char*>(url.c_str()));
+                    WValue* retMap = webview_value_new_map();
+                    webview_value_set_string(retMap, "browserId", bId);
+                    webview_value_set_string(retMap, "url", uVal);
+                    m_invokeFunc("onPopupRequested", retMap);
+                    webview_value_unref(bId);
+                    webview_value_unref(uVal);
+                    webview_value_unref(retMap);
+                }
+            };
+
 			m_init = true;
 		}
 	}
@@ -270,6 +290,7 @@ namespace webview_cef {
 		m_handler->onJavaScriptChannelMessage = nullptr;
 		m_handler->onFocusedNodeChangeMessage = nullptr;
 		m_handler->onImeCompositionRangeChangedMessage = nullptr;
+		m_handler->onPopupRequestedEvent = nullptr;
 		m_init = false;
 	}
 
@@ -287,6 +308,38 @@ namespace webview_cef {
 						WValue* cachePath = webview_value_get_by_string(values, "rootCachePath");
 						if(cachePath != nullptr && webview_value_get_type(cachePath) == Webview_Value_Type_String){
 							rootCachePath = CefString(webview_value_get_string(cachePath));
+						}
+						WValue* cdpPortVal = webview_value_get_by_string(values, "remoteDebuggingPort");
+						if(cdpPortVal != nullptr){
+							if(webview_value_get_type(cdpPortVal) == Webview_Value_Type_Int){
+								remoteDebuggingPort = static_cast<int>(webview_value_get_int(cdpPortVal));
+							} else if(webview_value_get_type(cdpPortVal) == Webview_Value_Type_String){
+								const char* raw = webview_value_get_string(cdpPortVal);
+								if(raw != nullptr){
+									remoteDebuggingPort = std::atoi(raw);
+								}
+							}
+						}
+						WValue* allowOrigins = webview_value_get_by_string(values, "remoteAllowOrigins");
+						if(allowOrigins != nullptr && webview_value_get_type(allowOrigins) == Webview_Value_Type_String){
+							remoteAllowOrigins = CefString(webview_value_get_string(allowOrigins));
+						}
+						WValue* proxyVal = webview_value_get_by_string(values, "proxyServer");
+						if(proxyVal != nullptr && webview_value_get_type(proxyVal) == Webview_Value_Type_String){
+							proxyServer = CefString(webview_value_get_string(proxyVal));
+						}
+						WValue* bypassVal = webview_value_get_by_string(values, "proxyBypassList");
+						if(bypassVal != nullptr && webview_value_get_type(bypassVal) == Webview_Value_Type_String){
+							proxyBypassList = CefString(webview_value_get_string(bypassVal));
+						}
+						WValue* noProxyVal = webview_value_get_by_string(values, "noProxyServer");
+						if(noProxyVal != nullptr){
+							if(webview_value_get_type(noProxyVal) == Webview_Value_Type_Bool){
+								noProxyServer = webview_value_get_bool(noProxyVal);
+							} else if(webview_value_get_type(noProxyVal) == Webview_Value_Type_String){
+								const char* raw = webview_value_get_string(noProxyVal);
+								noProxyServer = raw != nullptr && std::string(raw) == "true";
+							}
 						}
 					}
 					else{
@@ -740,6 +793,15 @@ namespace webview_cef {
 		if(!userAgent.empty()){
 			CefString(&cefs.user_agent_product) = userAgent;
 		}
+		if(remoteDebuggingPort >= 1024 && remoteDebuggingPort <= 65535){
+			cefs.remote_debugging_port = remoteDebuggingPort;
+		}
+		if(app != nullptr){
+			if(!remoteAllowOrigins.empty()){
+				app->SetRemoteAllowOrigins(remoteAllowOrigins);
+			}
+			app->SetProxyConfig(proxyServer, proxyBypassList, noProxyServer);
+		}
 		// Without a root cache path CEF uses the platform default (~/.config/cef_user_data on
 		// Linux) and keeps its process singleton lock there, see the warning CEF logs about it.
 		// A lock left behind by an app that was killed keeps the next start from opening a
@@ -795,7 +857,9 @@ namespace webview_cef {
 		//cef message run in another thread on windows/linux
 		cefs.multi_threaded_message_loop = true;
 #endif
-		CefInitialize(mainArgs, cefs, app.get(), nullptr);
+		if(CefInitialize(mainArgs, cefs, app.get(), nullptr)){
+			isCefInitialized = true;
+		}
 	}
 
 	void doMessageLoopWork(){

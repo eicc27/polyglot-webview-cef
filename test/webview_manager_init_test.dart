@@ -55,4 +55,48 @@ void main() {
   test('empty settings are left out', () async {
     expect(await initArguments(userAgent: '', rootCachePath: ''), isNull);
   });
+
+  test('init carries CDP port, remoteAllowOrigins, and proxy settings', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+      calls.add(call);
+      return null;
+    });
+    await WebviewManager().initialize(
+      rootCachePath: '/tmp/polyglot-profile',
+      remoteDebuggingPort: 9223,
+      proxyServer: 'http://127.0.0.1:17891',
+      proxyBypassList: 'localhost;127.0.0.1',
+    );
+    expect(
+      calls.firstWhere((MethodCall call) => call.method == 'init').arguments,
+      <String, String>{
+        'rootCachePath': '/tmp/polyglot-profile',
+        'remoteDebuggingPort': '9223',
+        'proxyServer': 'http://127.0.0.1:17891',
+        'proxyBypassList': 'localhost;127.0.0.1',
+        'remoteAllowOrigins': '*',
+      },
+    );
+  });
+
+  test('init carries noProxyServer and respects allowRemoteOrigins=false', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (MethodCall call) async {
+      calls.add(call);
+      return null;
+    });
+    await WebviewManager().initialize(
+      remoteDebuggingPort: 9225,
+      noProxyServer: true,
+      allowRemoteOrigins: false,
+    );
+    expect(
+      calls.firstWhere((MethodCall call) => call.method == 'init').arguments,
+      <String, String>{
+        'remoteDebuggingPort': '9225',
+        'noProxyServer': 'true',
+      },
+    );
+  });
 }
