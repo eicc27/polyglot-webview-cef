@@ -241,7 +241,7 @@ int CefJSBridge::GetNextReqID()
         nRet = ++s_nReqID;
     }
 
-    return nRet;
+    return static_cast<int>(nRet);
 }
 
 bool CefJSBridge::CallCppFunction(const CefString& function_name,

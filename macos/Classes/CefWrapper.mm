@@ -114,9 +114,12 @@ private:
             for(int i = 0; i < len; i++) {
                 WValue *value = webview_value_get_value(args, i);
                 WValue *key = webview_value_get_key(args, i);
-                NSString *nsKkey = [CefWrapper encode_wvalue_to_flvalue:key];
-                if (key != nil && value != nil) {
-                    [dic setObject:[CefWrapper encode_wvalue_to_flvalue:value] forKey:nsKkey];
+                id nsKey = [CefWrapper encode_wvalue_to_flvalue:key];
+                if (nsKey != nil && value != nil) {
+                    NSObject *nsVal = [CefWrapper encode_wvalue_to_flvalue:value];
+                    if (nsVal != nil) {
+                        [dic setObject:nsVal forKey:nsKey];
+                    }
                 }
             }
             return dic;
