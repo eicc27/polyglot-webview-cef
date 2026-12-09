@@ -64,6 +64,7 @@ namespace webview_cef {
     int initCEFProcesses(CefMainArgs args);
     int initCEFProcesses();
     void startCEF();
+    bool isCefRuntimeInitialized();
 #ifdef OS_MAC
     // macOS multi-process: the platform layer (Obj-C) resolves these from the
     // app bundle and sets them before startCEF() so CEF can launch the bundled

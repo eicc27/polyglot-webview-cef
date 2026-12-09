@@ -348,6 +348,13 @@ namespace webview_cef {
 				}
 				startCEF();
 			}
+			if(!isCefInitialized){
+				WValue* err = webview_value_new_string(
+					const_cast<char*>("CefInitialize failed (profile directory may be locked by another process)"));
+				result(-1, err);
+				webview_value_unref(err);
+				return;
+			}
 			initCallback();
 			result(1, nullptr);
 		}
@@ -357,6 +364,13 @@ namespace webview_cef {
 			result(1, nullptr);
 		}
 		else if (name.compare("create") == 0) {
+			if(!isCefInitialized){
+				WValue* err = webview_value_new_string(
+					const_cast<char*>("CEF is not initialized"));
+				result(-1, err);
+				webview_value_unref(err);
+				return;
+			}
 			std::string url = webview_value_get_string(values);
 			m_handler->createBrowser(url, [=, this](int browserId) {
 				std::shared_ptr<WebviewTexture> renderer = m_createTextureFunc();
@@ -862,7 +876,15 @@ namespace webview_cef {
 		}
 	}
 
+	bool isCefRuntimeInitialized()
+	{
+		return isCefInitialized;
+	}
+
 	void doMessageLoopWork(){
+		if(!isCefInitialized){
+			return;
+		}
 		CefDoMessageLoopWork();
 	}
 
@@ -884,6 +906,10 @@ namespace webview_cef {
 
     void stopCEF()
     {
+		if(!isCefInitialized){
+			return;
+		}
+		isCefInitialized = false;
 		CefShutdown();
     }
 }

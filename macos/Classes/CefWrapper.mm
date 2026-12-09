@@ -419,14 +419,21 @@ private:
     std::string name = std::string([call.method cStringUsingEncoding:NSUTF8StringEncoding]);
     WValue *encodeArgs = [CefWrapper encode_flvalue_to_wvalue:call.arguments];
     self->_plugin->HandleMethodCall(name, encodeArgs, [=](int ret, WValue* args){
-        if(ret != 0){
+        if(ret > 0){
             result([CefWrapper encode_wvalue_to_flvalue:args]);
+        }
+        else if(ret < 0){
+            NSObject *details = [CefWrapper encode_wvalue_to_flvalue:args];
+            NSString *message = [details isKindOfClass:[NSString class]]
+                ? (NSString *)details
+                : @"CEF method call failed";
+            result([FlutterError errorWithCode:@"cef_error" message:message details:details]);
         }
         else{
             result(nil);
         }
     });
-    if(isCefMessageLoop == NO){
+    if(isCefMessageLoop == NO && webview_cef::isCefRuntimeInitialized()){
         _timer = [NSTimer timerWithTimeInterval:0.016f target:self selector:@selector(doMessageLoopWork) userInfo:nil repeats:YES];
         [[NSRunLoop mainRunLoop] addTimer: _timer forMode:NSRunLoopCommonModes];
         [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent * _Nullable(NSEvent * _Nonnull event) {
