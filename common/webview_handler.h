@@ -7,6 +7,7 @@
 
 #include "include/cef_client.h"
 
+#include <deque>
 #include <functional>
 #include <list>
 #include <unordered_map>
@@ -64,6 +65,8 @@ public:
     std::function<void(int browserId, std::string url)> onLoadStart;
     std::function<void(int browserId, std::string url)> onLoadEnd;
     std::function<void(int browserId, std::string url)> onPopupRequestedEvent;
+    std::function<void(int browserId, std::string url)> onPopupBrowserCreatedEvent;
+    std::function<void(int browserId)> onBrowserClosedEvent;
     
     explicit WebviewHandler();
     ~WebviewHandler();
@@ -200,8 +203,15 @@ public:
     void executeJavaScript(int browserId, const std::string code, std::function<void(CefRefPtr<CefValue>)> callback = nullptr);
     
 private:
+    struct PendingPopupInfo {
+        int width = 800;
+        int height = 600;
+        float dpi = 1.0f;
+        std::string url;
+    };
     // List of existing browser windows. Only accessed on the CEF UI thread.
     std::unordered_map<int, browser_info> browser_map_;
+    std::deque<PendingPopupInfo> pending_popups_;
 
     std::unordered_map<std::string, std::function<void(CefRefPtr<CefValue>)>> js_callbacks_;
 

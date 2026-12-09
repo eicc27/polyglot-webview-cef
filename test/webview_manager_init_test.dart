@@ -99,4 +99,54 @@ void main() {
       },
     );
   });
+
+  test('normalizePointerScrollDelta negates both axes and maps Shift+Wheel to horizontal', () {
+    expect(
+      WebView.normalizePointerScrollDelta(const Offset(12, 40), shiftPressed: false),
+      const Offset(-12, -40),
+    );
+    expect(
+      WebView.normalizePointerScrollDelta(const Offset(0, 40), shiftPressed: true),
+      const Offset(-40, 0),
+    );
+    expect(
+      WebView.normalizePointerScrollDelta(const Offset(-15, 40), shiftPressed: true),
+      const Offset(15, -40),
+    );
+  });
+
+  test('onPopupBrowserCreated attaches live popup controller and onBrowserClosed notifies', () async {
+    WebViewController? attached;
+    String? attachedUrl;
+    int? closedId;
+    WebviewManager().onPopupBrowserCreated = (controller, url) {
+      attached = controller;
+      attachedUrl = url;
+    };
+    WebviewManager().onBrowserClosed = (id) {
+      closedId = id;
+    };
+    addTearDown(() {
+      WebviewManager().onPopupBrowserCreated = null;
+      WebviewManager().onBrowserClosed = null;
+    });
+
+    await WebviewManager().methodCallhandler(
+      const MethodCall('onPopupBrowserCreated', <String, Object>{
+        'browserId': 42,
+        'textureId': 7,
+        'url': 'https://ca.alibaba-inc.com/',
+      }),
+    );
+
+    expect(attached, isNotNull);
+    expect(attached!.value, isTrue);
+    expect(attached!.browserId, 42);
+    expect(attachedUrl, 'https://ca.alibaba-inc.com/');
+
+    await WebviewManager().methodCallhandler(
+      const MethodCall('onBrowserClosed', <String, Object>{'browserId': 42}),
+    );
+    expect(closedId, 42);
+  });
 }

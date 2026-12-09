@@ -152,6 +152,17 @@ void WebviewHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
     if (!browser->IsPopup()) {
         browser_map_.emplace(browser->GetIdentifier(), browser_info());
         browser_map_[browser->GetIdentifier()].browser = browser;
+    } else if (onPopupBrowserCreatedEvent && !pending_popups_.empty()) {
+        PendingPopupInfo info = std::move(pending_popups_.front());
+        pending_popups_.pop_front();
+        int id = browser->GetIdentifier();
+        browser_info bi;
+        bi.browser = browser;
+        bi.width = info.width;
+        bi.height = info.height;
+        bi.dpi = info.dpi;
+        browser_map_.emplace(id, std::move(bi));
+        onPopupBrowserCreatedEvent(id, info.url);
     }
 }
 
@@ -164,6 +175,15 @@ bool WebviewHandler::DoClose(CefRefPtr<CefBrowser> browser) {
 
 void WebviewHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
     CEF_REQUIRE_UI_THREAD();
+    int id = browser->GetIdentifier();
+    auto it = browser_map_.find(id);
+    if (it != browser_map_.end()) {
+        it->second.browser = nullptr;
+        browser_map_.erase(it);
+        if (onBrowserClosedEvent) {
+            onBrowserClosedEvent(id);
+        }
+    }
 }
 
 bool WebviewHandler::OnBeforePopup(CefRefPtr<CefBrowser> browser,
@@ -179,6 +199,35 @@ bool WebviewHandler::OnBeforePopup(CefRefPtr<CefBrowser> browser,
                                   CefBrowserSettings& settings,
                                   CefRefPtr<CefDictionaryValue>& extra_info,
                                   bool* no_javascript_access) {
+    if (onPopupBrowserCreatedEvent) {
+        // Create a real windowless OSR popup browser instead of cancelling the
+        // popup so `window.open()` returns a live WindowProxy (preserving
+        // `popup.location = ssoUrl`, SAML POST forms to `_blank`, and
+        // `window.opener.postMessage`).
+        windowInfo.SetAsWindowless(0);
+#ifdef WEBVIEW_CEF_GPU_TEXTURE
+        windowInfo.shared_texture_enabled = true;
+        windowInfo.external_begin_frame_enabled = true;
+#endif
+        settings.windowless_frame_rate = 60;
+        client = this;
+        PendingPopupInfo info;
+        info.url = target_url.ToString();
+        auto parentIt = browser_map_.find(browser->GetIdentifier());
+        if (parentIt != browser_map_.end()) {
+            if (parentIt->second.width > 0) {
+                info.width = parentIt->second.width;
+            }
+            if (parentIt->second.height > 0) {
+                info.height = parentIt->second.height;
+            }
+            if (parentIt->second.dpi > 0.0f) {
+                info.dpi = parentIt->second.dpi;
+            }
+        }
+        pending_popups_.push_back(std::move(info));
+        return false;
+    }
     if (onPopupRequestedEvent) {
         onPopupRequestedEvent(browser->GetIdentifier(), target_url.ToString());
     } else {
@@ -325,23 +374,23 @@ void WebviewHandler::sendExternalBeginFrame() {
 }
 
 void WebviewHandler::sendScrollEvent(int browserId, int x, int y, int deltaX, int deltaY) {
-
+    if (deltaX == 0 && deltaY == 0) {
+        return;
+    }
     auto it = browser_map_.find(browserId);
-    if (it != browser_map_.end()) {
+    if (it != browser_map_.end() && it->second.browser && it->second.browser->GetHost()) {
         CefMouseEvent ev;
         ev.x = x;
         ev.y = y;
 
 #ifndef __APPLE__
-        // The scrolling direction on Windows and Linux is different from MacOS
-        deltaY = -deltaY;
-        // Flutter scrolls too slowly, it looks more normal by 10x default speed.
-        it->second.browser->GetHost()->SendMouseWheelEvent(ev, deltaX * 10, deltaY * 10);
+        // Dart normalizes both mouse-wheel and trackpad scroll deltas into CEF's
+        // canonical sign convention (negative = scroll down/right). Scale on
+        // Windows/Linux where SendMouseWheelEvent expects ~120 units per notch.
+        it->second.browser->GetHost()->SendMouseWheelEvent(ev, deltaX * 6, deltaY * 6);
 #else
         it->second.browser->GetHost()->SendMouseWheelEvent(ev, deltaX, deltaY);
 #endif
-
-
     }
 }
 
@@ -461,7 +510,7 @@ void WebviewHandler::OnImeCompositionRangeChanged(CefRefPtr<CefBrowser> browser,
 {
     CEF_REQUIRE_UI_THREAD();
     auto it = browser_map_.find(browser->GetIdentifier());
-    if(it == browser_map_.end() || !it->second.browser.get() || browser->IsPopup()) {
+    if(it == browser_map_.end() || !it->second.browser.get()) {
         return;
     }
     if (!character_bounds.empty()) {
@@ -785,7 +834,7 @@ void WebviewHandler::executeJavaScript(int browserId, const std::string code, st
 void WebviewHandler::GetViewRect(CefRefPtr<CefBrowser> browser, CefRect &rect) {
     CEF_REQUIRE_UI_THREAD();
     auto it = browser_map_.find(browser->GetIdentifier());
-    if(it == browser_map_.end() || !it->second.browser.get() || browser->IsPopup()) {
+    if(it == browser_map_.end() || !it->second.browser.get()) {
         return;
     }
     rect.x = rect.y = 0;
@@ -804,14 +853,17 @@ void WebviewHandler::GetViewRect(CefRefPtr<CefBrowser> browser, CefRect &rect) {
 }
 
 bool WebviewHandler::GetScreenInfo(CefRefPtr<CefBrowser> browser, CefScreenInfo& screen_info) {
-    //todo: hi dpi support
-    screen_info.device_scale_factor  = browser_map_[browser->GetIdentifier()].dpi;
+    auto it = browser_map_.find(browser->GetIdentifier());
+    if (it != browser_map_.end()) {
+        screen_info.device_scale_factor = it->second.dpi;
+    }
     return false;
 }
 
 void WebviewHandler::OnPaint(CefRefPtr<CefBrowser> browser, CefRenderHandler::PaintElementType type,
                             const CefRenderHandler::RectList &dirtyRects, const void *buffer, int w, int h) {
-    if (!browser->IsPopup() && onPaintCallback != nullptr) {
+    auto it = browser_map_.find(browser->GetIdentifier());
+    if (it != browser_map_.end() && onPaintCallback != nullptr) {
         onPaintCallback(browser->GetIdentifier(), buffer, w, h);
     }
 }
@@ -819,22 +871,19 @@ void WebviewHandler::OnPaint(CefRefPtr<CefBrowser> browser, CefRenderHandler::Pa
 void WebviewHandler::OnAcceleratedPaint(CefRefPtr<CefBrowser> browser, CefRenderHandler::PaintElementType type,
                             const CefRenderHandler::RectList &dirtyRects, const CefAcceleratedPaintInfo &info) {
 #ifdef WEBVIEW_CEF_GPU_TEXTURE
-    if (!browser->IsPopup() && onAcceleratedPaintCallback != nullptr) {
+    auto it = browser_map_.find(browser->GetIdentifier());
+    if (it != browser_map_.end() && onAcceleratedPaintCallback != nullptr) {
         received_accelerated_frame_ = true;
-        int w = 0, h = 0;
-        auto it = browser_map_.find(browser->GetIdentifier());
-        if (it != browser_map_.end()) {
-            w = it->second.width;
-            h = it->second.height;
-            // A produced frame means the browser is render/input-ready. With
-            // external_begin_frame a SetFocus issued right after creation can be
-            // dropped (the browser wasn't ready yet), which left the webview
-            // unable to receive keyboard input until the window was re-focused.
-            // Re-apply the requested focus once, now that frames are flowing.
-            if (it->second.wants_focus && !it->second.focus_reasserted) {
-                it->second.focus_reasserted = true;
-                it->second.browser->GetHost()->SetFocus(true);
-            }
+        int w = it->second.width;
+        int h = it->second.height;
+        // A produced frame means the browser is render/input-ready. With
+        // external_begin_frame a SetFocus issued right after creation can be
+        // dropped (the browser wasn't ready yet), which left the webview
+        // unable to receive keyboard input until the window was re-focused.
+        // Re-apply the requested focus once, now that frames are flowing.
+        if (it->second.wants_focus && !it->second.focus_reasserted) {
+            it->second.focus_reasserted = true;
+            it->second.browser->GetHost()->SetFocus(true);
         }
         // The shared texture is pool-owned and only valid for the duration of
         // this callback. On Windows it is a HANDLE (open with

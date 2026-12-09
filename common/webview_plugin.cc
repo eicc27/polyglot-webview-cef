@@ -275,6 +275,46 @@ namespace webview_cef {
                 }
             };
 
+            m_handler->onPopupBrowserCreatedEvent = [=, this](int nBrowserId, std::string url)
+            {
+                if (m_invokeFunc && m_createTextureFunc)
+                {
+                    std::shared_ptr<WebviewTexture> renderer = m_createTextureFunc();
+                    m_renderers[nBrowserId] = renderer;
+                    WValue* bId = webview_value_new_int(nBrowserId);
+                    WValue* tId = webview_value_new_int(renderer->textureId);
+                    WValue* uVal = webview_value_new_string(const_cast<char*>(url.c_str()));
+                    WValue* retMap = webview_value_new_map();
+                    webview_value_set_string(retMap, "browserId", bId);
+                    webview_value_set_string(retMap, "textureId", tId);
+                    webview_value_set_string(retMap, "url", uVal);
+                    m_invokeFunc("onPopupBrowserCreated", retMap);
+                    webview_value_unref(bId);
+                    webview_value_unref(tId);
+                    webview_value_unref(uVal);
+                    webview_value_unref(retMap);
+                }
+            };
+
+            m_handler->onBrowserClosedEvent = [=, this](int nBrowserId)
+            {
+                auto rit = m_renderers.find(nBrowserId);
+                if (rit != m_renderers.end())
+                {
+                    rit->second.reset();
+                    m_renderers.erase(rit);
+                }
+                if (m_invokeFunc)
+                {
+                    WValue* bId = webview_value_new_int(nBrowserId);
+                    WValue* retMap = webview_value_new_map();
+                    webview_value_set_string(retMap, "browserId", bId);
+                    m_invokeFunc("onBrowserClosed", retMap);
+                    webview_value_unref(bId);
+                    webview_value_unref(retMap);
+                }
+            };
+
 			m_init = true;
 		}
 	}
@@ -291,6 +331,8 @@ namespace webview_cef {
 		m_handler->onFocusedNodeChangeMessage = nullptr;
 		m_handler->onImeCompositionRangeChangedMessage = nullptr;
 		m_handler->onPopupRequestedEvent = nullptr;
+		m_handler->onPopupBrowserCreatedEvent = nullptr;
+		m_handler->onBrowserClosedEvent = nullptr;
 		m_init = false;
 	}
 

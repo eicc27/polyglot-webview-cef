@@ -25,6 +25,16 @@ class WebviewManager extends ValueNotifier<bool> {
 
   bool? _hasNativeKeySupport;
 
+  /// Invoked when native CEF creates a live OSR popup browser (from
+  /// `window.open()` or `target="_blank"`). Embedders that attach this callback
+  /// receive an already-initialized [WebViewController] preserving the live
+  /// `WindowProxy`, `popup.location`, SAML POST payloads, and `window.opener`.
+  void Function(WebViewController controller, String url)? onPopupBrowserCreated;
+
+  /// Invoked when a CEF browser (including a popup calling `window.close()`)
+  /// closes natively.
+  void Function(int browserId)? onBrowserClosed;
+
   get ready => _creatingCompleter.future;
 
   /// Returns true if the platform has native key event handling (e.g., GTK on desktop Linux).
@@ -189,9 +199,10 @@ class WebviewManager extends ValueNotifier<bool> {
 
         await _injectUserScriptIfNeeds(browserId, _injectUserScripts[browserId]?.retrieveLoadStartInjectScripts() ?? []);
 
-        WebViewController controller =
-        _webViews[browserId] as WebViewController;
-        _webViews[browserId]?.listener?.onLoadStart?.call(controller, urlId);
+        final controller = _webViews[browserId];
+        if (controller != null) {
+          controller.listener?.onLoadStart?.call(controller, urlId);
+        }
         return;
       case 'onLoadEnd':
         int browserId = call.arguments["browserId"] as int;
@@ -199,9 +210,31 @@ class WebviewManager extends ValueNotifier<bool> {
 
         await _injectUserScriptIfNeeds(browserId, _injectUserScripts[browserId]?.retrieveLoadEndInjectScripts() ?? []);
 
-        WebViewController controller =
-        _webViews[browserId] as WebViewController;
-        _webViews[browserId]?.listener?.onLoadEnd?.call(controller, urlId);
+        final controller = _webViews[browserId];
+        if (controller != null) {
+          controller.listener?.onLoadEnd?.call(controller, urlId);
+        }
+        return;
+      case 'onPopupBrowserCreated':
+        int browserId = call.arguments['browserId'] as int;
+        int textureId = call.arguments['textureId'] as int;
+        String url = call.arguments['url'] as String? ?? '';
+        final handler = onPopupBrowserCreated;
+        if (handler != null) {
+          final controller = WebViewController(pluginChannel, nextIndex++);
+          controller.attachExisting(browserId, textureId);
+          _webViews[browserId] = controller;
+          handler(controller, url);
+        } else {
+          // No popup-tab host attached: close the popup so it never leaks.
+          unawaited(pluginChannel.invokeMethod('close', browserId));
+        }
+        return;
+      case 'onBrowserClosed':
+        int browserId = call.arguments['browserId'] as int;
+        _webViews.remove(browserId);
+        _injectUserScripts.remove(browserId);
+        onBrowserClosed?.call(browserId);
         return;
       case 'onPopupRequested':
         int browserId = call.arguments['browserId'] as int;

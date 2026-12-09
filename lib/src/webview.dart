@@ -61,6 +61,7 @@ class WebViewController extends ValueNotifier<bool> {
   final int _index;
   late int _browserId;
   late int _textureId;
+  int? get browserId => _browserCreated ? _browserId : null;
   final Map<String, JavascriptChannel> _javascriptChannels =
       <String, JavascriptChannel>{};
   Map<String, JavascriptChannel> get javascriptChannels => _javascriptChannels;
@@ -87,6 +88,24 @@ class WebViewController extends ValueNotifier<bool> {
   get onFocusedNodeChangeMessage => _onFocusedNodeChangeMessage;
   get onImeCompositionRangeChangedMessage =>
       _onImeCompositionRangeChangedMessage;
+
+  /// Attaches this controller to a CEF popup browser that native code already
+  /// created (via `OnBeforePopup` returning `false`) so `window.open()`,
+  /// `popup.location = ...`, SAML POST forms, and `window.opener` stay intact.
+  void attachExisting(int browserId, int textureId) {
+    if (_isDisposed || _browserCreated) {
+      return;
+    }
+    _browserId = browserId;
+    _textureId = textureId;
+    _browserCreated = true;
+    _initializeStarted = true;
+    _webviewWidget = WebView(this);
+    value = true;
+    if (!_creatingCompleter.isCompleted) {
+      _creatingCompleter.complete();
+    }
+  }
 
   /// Initializes the underlying platform view.
   Future<void> initialize(String url) async {
@@ -411,6 +430,22 @@ class WebView extends StatefulWidget {
 
   const WebView(this.controller, {super.key});
 
+  /// Converts a Flutter [PointerScrollEvent.scrollDelta] (positive = scroll
+  /// down/right) into CEF `SendMouseWheelEvent` coordinates (negative = scroll
+  /// down/right), mapping `Shift + vertical wheel` to horizontal scroll.
+  static Offset normalizePointerScrollDelta(
+    Offset scrollDelta, {
+    required bool shiftPressed,
+  }) {
+    double dx = -scrollDelta.dx;
+    double dy = -scrollDelta.dy;
+    if (shiftPressed && dx == 0 && dy != 0) {
+      dx = dy;
+      dy = 0;
+    }
+    return Offset(dx, dy);
+  }
+
   @override
   WebViewState createState() => WebViewState();
 }
@@ -423,6 +458,8 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
   WebviewTooltip? _tooltip;
   MouseCursor _mouseType = SystemMouseCursors.basic;
   bool? _hasNativeKeySupport;
+  double _scrollRemainderX = 0.0;
+  double _scrollRemainderY = 0.0;
 
   WebViewController get _controller => widget.controller;
 
@@ -702,13 +739,31 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
           },
           onPointerSignal: (signal) {
             if (signal is PointerScrollEvent) {
-              _controller._setScrollDelta(signal.localPosition,
-                  signal.scrollDelta.dx.round(), signal.scrollDelta.dy.round());
+              GestureBinding.instance.pointerSignalResolver.register(
+                signal,
+                (PointerSignalEvent resolved) {
+                  final scroll = resolved as PointerScrollEvent;
+                  final delta = WebView.normalizePointerScrollDelta(
+                    scroll.scrollDelta,
+                    shiftPressed: HardwareKeyboard.instance.isShiftPressed,
+                  );
+                  _dispatchScroll(scroll.localPosition, delta.dx, delta.dy);
+                },
+              );
             }
           },
           onPointerPanZoomUpdate: (event) {
-            _controller._setScrollDelta(event.localPosition,
-                event.panDelta.dx.round(), event.panDelta.dy.round());
+            // Trackpad panDelta already matches CEF's wheel sign convention
+            // (negative = content moves up/left = scroll down/right).
+            _dispatchScroll(
+              event.localPosition,
+              event.panDelta.dx,
+              event.panDelta.dy,
+            );
+          },
+          onPointerPanZoomEnd: (_) {
+            _scrollRemainderX = 0.0;
+            _scrollRemainderY = 0.0;
           },
           child: MouseRegion(
             cursor: _mouseType,
@@ -717,6 +772,19 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
         ),
       ),
     );
+  }
+
+  void _dispatchScroll(Offset position, double cefDx, double cefDy) {
+    _scrollRemainderX += cefDx;
+    _scrollRemainderY += cefDy;
+    final int intDx = _scrollRemainderX.truncate();
+    final int intDy = _scrollRemainderY.truncate();
+    if (intDx == 0 && intDy == 0) {
+      return;
+    }
+    _scrollRemainderX -= intDx;
+    _scrollRemainderY -= intDy;
+    _controller._setScrollDelta(position, intDx, intDy);
   }
 
   void _reportSurfaceSize(BuildContext context) async {
