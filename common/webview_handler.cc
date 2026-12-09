@@ -112,6 +112,9 @@ void WebviewHandler::OnTitleChange(CefRefPtr<CefBrowser> browser,
 void WebviewHandler::OnAddressChange(CefRefPtr<CefBrowser> browser,
                              CefRefPtr<CefFrame> frame,
                      const CefString& url) {
+    if (!frame || !frame->IsMain()) {
+        return;
+    }
     if(onUrlChangedEvent) {
         onUrlChangedEvent(browser->GetIdentifier(), url);
     }
@@ -257,6 +260,10 @@ void WebviewHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
                                 const CefString& failedUrl) {
     CEF_REQUIRE_UI_THREAD();
 
+    if (!frame || !frame->IsMain()) {
+        return;
+    }
+
     // Don't display an error for downloaded files.
     if (errorCode == ERR_ABORTED)
         return;
@@ -273,6 +280,9 @@ void WebviewHandler::OnLoadError(CefRefPtr<CefBrowser> browser,
 
 void WebviewHandler::OnLoadStart(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
                                  CefLoadHandler::TransitionType transition_type) {
+    if (!frame || !frame->IsMain()) {
+        return;
+    }
     if(onLoadStart){
         onLoadStart(browser->GetIdentifier(), frame->GetURL());
     }
@@ -281,6 +291,9 @@ void WebviewHandler::OnLoadStart(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFra
 
 void WebviewHandler::OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
                                int httpStatusCode) {
+    if (!frame || !frame->IsMain()) {
+        return;
+    }
     if(onLoadEnd){
         onLoadEnd(browser->GetIdentifier(), frame->GetURL());
     }

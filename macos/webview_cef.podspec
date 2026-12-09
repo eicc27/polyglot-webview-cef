@@ -60,6 +60,7 @@ Chromium off-screen and presents it inside a Flutter Texture.
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20',
+    'OTHER_CPLUSPLUSFLAGS' => '$(inherited) -Wno-comma',
     "EXCLUDED_ARCHS[sdk=macosx*]" => excluded_archs,
     # Zero-copy GPU rendering: CEF delivers frames as a shared-texture IOSurface
     # via OnAcceleratedPaint instead of a software CPU buffer (OnPaint). The IME
