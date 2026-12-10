@@ -25,6 +25,9 @@
 # to Debug to match `flutter run` / `flutter build macos --debug`).
 set -euo pipefail
 
+# Xcode scheme pre-actions run with a minimal PATH that omits Homebrew.
+export PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MACOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"          # .../macos
 REPO_ROOT="$(cd "${MACOS_DIR}/.." && pwd)"           # repo root

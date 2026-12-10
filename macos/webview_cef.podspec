@@ -21,7 +21,8 @@ Chromium off-screen and presents it inside a Flutter Texture.
   s.author           = { 'hlwhl' => 'https://github.com/hlwhl/webview_cef' }
 
   s.source           = { :path => '.' }
-  s.source_files     = 'Classes/**/*'
+  s.source_files     = 'webview_cef/Sources/webview_cef/**/*.{h,m,mm,cc}'
+  s.public_header_files = 'webview_cef/Sources/webview_cef/include/**/*.h'
   s.dependency 'FlutterMacOS'
   # GPU zero-copy path: blit CEF's shared IOSurface into our own CVPixelBuffer.
   s.frameworks = 'Metal', 'CoreVideo', 'IOSurface'
