@@ -70,6 +70,12 @@ add_library(${PLUGIN_NAME} SHARED
 # full control over build settings.
 apply_standard_settings(${PLUGIN_NAME})
 
+# Treat UTF-8 source files as UTF-8 on non-UTF-8 Windows code pages (e.g.
+# CP936/GBK), preventing C4819 warnings from failing /WX builds.
+if(MSVC)
+  target_compile_options(${PLUGIN_NAME} PRIVATE /utf-8)
+endif()
+
 # CEF 149 public headers (e.g. base/cef_scoped_refptr.h) require C++20. Raise
 # the standard for the plugin and anything that links it (the runner includes
 # CEF headers transitively through the C API header).
