@@ -22,10 +22,12 @@ namespace webview_cef {
 
         // Holds a reference to the bridge texture for the lifetime of one Flutter
         // "obtain descriptor" call so the shared handle stays valid until Flutter
-        // has opened it. The engine invokes release_callback when it is done.
-        struct DescriptorHolder {
+        // has opened it. The descriptor itself lives on WebviewGpuTextureRenderer
+        // because Flutter's ExternalTextureD3d::PopulateTexture reads
+        // descriptor->visible_width / visible_height AFTER CreateOrUpdateTexture
+        // invokes release_callback.
+        struct TextureHolder {
             ComPtr<ID3D11Texture2D> texture;
-            FlutterDesktopGpuSurfaceDescriptor descriptor = {};
         };
     }  // namespace
 
@@ -78,6 +80,9 @@ namespace webview_cef {
     }
 
     bool WebviewGpuTextureRenderer::EnsureBridgeTexture(UINT width, UINT height, DXGI_FORMAT format) {
+        if (width == 0 || height == 0) {
+            return false;
+        }
         if (bridge_tex_ && tex_width_ == width && tex_height_ == height && tex_format_ == format) {
             return true;
         }
@@ -96,12 +101,27 @@ namespace webview_cef {
         // Legacy shared so ANGLE can open the texture on its own device through a
         // share handle (EGL_D3D_TEXTURE_2D_SHARE_HANDLE_ANGLE).
         desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED;
-        if (FAILED(device_->CreateTexture2D(&desc, nullptr, &bridge_tex_))) {
+        HRESULT hr = device_->CreateTexture2D(&desc, nullptr, &bridge_tex_);
+        if (FAILED(hr)) {
+            if (!bridge_error_logged_) {
+                bridge_error_logged_ = true;
+                std::cerr << "webview_cef: CreateTexture2D failed (0x" << std::hex << hr
+                          << ", " << std::dec << width << "x" << height
+                          << ", fmt=" << static_cast<int>(format) << ")." << std::endl;
+            }
             return false;
         }
         ComPtr<IDXGIResource> dxgi_resource;
-        if (FAILED(bridge_tex_.As(&dxgi_resource)) ||
-            FAILED(dxgi_resource->GetSharedHandle(&shared_handle_)) || !shared_handle_) {
+        hr = bridge_tex_.As(&dxgi_resource);
+        if (SUCCEEDED(hr)) {
+            hr = dxgi_resource->GetSharedHandle(&shared_handle_);
+        }
+        if (FAILED(hr) || !shared_handle_) {
+            if (!bridge_error_logged_) {
+                bridge_error_logged_ = true;
+                std::cerr << "webview_cef: GetSharedHandle failed (0x" << std::hex << hr
+                          << ")." << std::endl;
+            }
             bridge_tex_.Reset();
             shared_handle_ = nullptr;
             return false;
@@ -122,9 +142,17 @@ namespace webview_cef {
         // CEF's shared texture is pool-owned and only valid during this call, so
         // reopen it on our device every frame (NT handle -> OpenSharedResource1).
         ComPtr<ID3D11Texture2D> cef_tex;
-        HRESULT hr = device_->OpenSharedResource1(
-            reinterpret_cast<HANDLE>(const_cast<void*>(sharedHandle)), IID_PPV_ARGS(&cef_tex));
+        HANDLE raw_handle = reinterpret_cast<HANDLE>(const_cast<void*>(sharedHandle));
+        HRESULT hr = device_->OpenSharedResource1(raw_handle, IID_PPV_ARGS(&cef_tex));
         if (FAILED(hr) || !cef_tex) {
+            hr = device_->OpenSharedResource(raw_handle, IID_PPV_ARGS(&cef_tex));
+        }
+        if (FAILED(hr) || !cef_tex) {
+            if (!open_error_logged_) {
+                open_error_logged_ = true;
+                std::cerr << "webview_cef: OpenSharedResource1/OpenSharedResource failed (0x"
+                          << std::hex << hr << ")." << std::endl;
+            }
             return;
         }
 
@@ -144,20 +172,20 @@ namespace webview_cef {
 
     const FlutterDesktopGpuSurfaceDescriptor* WebviewGpuTextureRenderer::ObtainDescriptor(size_t width, size_t height) {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (!bridge_tex_ || !shared_handle_) {
+        if (!bridge_tex_ || !shared_handle_ || tex_width_ == 0 || tex_height_ == 0) {
             return nullptr;
         }
-        auto* holder = new DescriptorHolder();
-        holder->texture = bridge_tex_;  // keep alive until Flutter opens the handle
-        holder->descriptor.struct_size = sizeof(FlutterDesktopGpuSurfaceDescriptor);
-        holder->descriptor.handle = shared_handle_;
-        holder->descriptor.width = holder->descriptor.visible_width = tex_width_;
-        holder->descriptor.height = holder->descriptor.visible_height = tex_height_;
-        holder->descriptor.format = flutter_format_;
-        holder->descriptor.release_callback = [](void* release_context) {
-            delete static_cast<DescriptorHolder*>(release_context);
+        auto* holder = new TextureHolder{bridge_tex_};  // keep texture alive until Flutter opens the handle
+        descriptor_ = {};
+        descriptor_.struct_size = sizeof(FlutterDesktopGpuSurfaceDescriptor);
+        descriptor_.handle = shared_handle_;
+        descriptor_.width = descriptor_.visible_width = tex_width_;
+        descriptor_.height = descriptor_.visible_height = tex_height_;
+        descriptor_.format = flutter_format_;
+        descriptor_.release_callback = [](void* release_context) {
+            delete static_cast<TextureHolder*>(release_context);
         };
-        holder->descriptor.release_context = holder;
-        return &holder->descriptor;
+        descriptor_.release_context = holder;
+        return &descriptor_;
     }
 }  // namespace webview_cef

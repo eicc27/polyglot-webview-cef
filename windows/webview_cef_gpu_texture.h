@@ -48,6 +48,13 @@ namespace webview_cef {
         UINT tex_height_ = 0;
         DXGI_FORMAT tex_format_ = DXGI_FORMAT_B8G8R8A8_UNORM;
         FlutterDesktopPixelFormat flutter_format_ = kFlutterDesktopPixelFormatBGRA8888;
+        // Owned by the renderer (written & read only on Flutter's raster thread)
+        // so it remains valid after ExternalTextureD3d::CreateOrUpdateTexture
+        // invokes release_callback and PopulateTexture subsequently reads
+        // visible_width / visible_height.
+        FlutterDesktopGpuSurfaceDescriptor descriptor_ = {};
+        bool open_error_logged_ = false;
+        bool bridge_error_logged_ = false;
         std::mutex mutex_;
     };
 }

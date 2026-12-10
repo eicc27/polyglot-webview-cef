@@ -4,6 +4,7 @@
 #include <include/wrapper/cef_library_loader.h>
 #endif
 
+#include <atomic>
 #include <cstdlib>
 #include <math.h>
 #include <filesystem>
@@ -22,7 +23,7 @@ namespace webview_cef {
 	CefString proxyServer;
 	CefString proxyBypassList;
 	bool noProxyServer = false;
-	bool isCefInitialized = false;
+	std::atomic<bool> isCefInitialized{false};
 #ifdef OS_MAC
 	std::string g_macSubprocessPath;
 	std::string g_macFrameworkDirPath;
@@ -796,9 +797,13 @@ namespace webview_cef {
 	}
 
 	void WebviewPlugin::tickBeginFrame(){
-		if (m_handler) {
-			m_handler->sendExternalBeginFrame();
+		// Avoid posting to CEF's UI thread before CefInitialize() completes
+		// (which otherwise floods debug.log with "No task runner for threadId 0"
+		// at display refresh rate).
+		if (!isCefInitialized || !m_handler) {
+			return;
 		}
+		m_handler->sendExternalBeginFrame();
 	}
 	
 	int WebviewPlugin::cursorAction(WValue *args, std::string name) {
