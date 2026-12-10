@@ -22,6 +22,7 @@
 #include <mutex>
 #include <atomic>
 #include <chrono>
+#include <unordered_set>
 #include <vector>
 
 namespace webview_cef {
@@ -283,6 +284,12 @@ namespace webview_cef {
 #endif  // WEBVIEW_CEF_GPU_TEXTURE
 
 	static constexpr UINT_PTR kImeSubclassId = 1;
+	// Tracks HWNDs whose active OS IME composition was started while a CEF
+	// editable node had focus (UI-thread only). Ensures WM_IME_* messages are
+	// forwarded untouched to Flutter's TextInputPlugin whenever CEF does not
+	// own focus, and that WM_IME_ENDCOMPOSITION finishes on the same owner that
+	// began the composition.
+	static std::unordered_set<HWND> g_cefNativeComposingHwnds;
 
 	// The OS IME must be intercepted in the window procedure BEFORE DefWindowProc
 	// runs, otherwise the default handling consumes/converts the result string and
@@ -290,20 +297,33 @@ namespace webview_cef {
 	// post-DispatchMessage hook, so the Flutter view HWND is subclassed here.
 	static LRESULT CALLBACK ImeSubclassProc(HWND hwnd, UINT message, WPARAM wparam,
 		LPARAM lparam, UINT_PTR, DWORD_PTR) {
+		auto pit = webviewPlugins.find(hwnd);
+		const bool cefEditableFocused =
+			pit != webviewPlugins.end() && pit->second->isEditableFocused();
+
 		switch (message) {
 		case WM_IME_SETCONTEXT:
+			if (!cefEditableFocused) {
+				return DefSubclassProc(hwnd, message, wparam, lparam);
+			}
 			// Don't let the OS draw its own composition window; the preedit is
 			// rendered inside the web page via ImeSetComposition.
 			lparam &= ~ISC_SHOWUICOMPOSITIONWINDOW;
 			return DefSubclassProc(hwnd, message, wparam, lparam);
 		case WM_IME_STARTCOMPOSITION:
+			if (!cefEditableFocused) {
+				// Let Flutter's TextInputPlugin handle IME composition for
+				// Flutter TextFields (e.g. the host app's own inputs).
+				return DefSubclassProc(hwnd, message, wparam, lparam);
+			}
+			g_cefNativeComposingHwnds.insert(hwnd);
 			// Suppress default composition UI; we drive composition ourselves.
 			return 0;
 		case WM_IME_COMPOSITION: {
-			auto pit = webviewPlugins.find(hwnd);
-			if (pit == webviewPlugins.end() || !pit->second->isEditableFocused()) {
+			if (!cefEditableFocused) {
 				return DefSubclassProc(hwnd, message, wparam, lparam);
 			}
+			g_cefNativeComposingHwnds.insert(hwnd);
 			HIMC imc = ImmGetContext(hwnd);
 			if (imc) {
 				// Committed result -> commit it to the focused browser.
@@ -324,6 +344,8 @@ namespace webview_cef {
 						int cursor = static_cast<int>(
 							ImmGetCompositionStringW(imc, GCS_CURSORPOS, nullptr, 0));
 						pit->second->imeSetCompositionNative(ws, cursor);
+					} else if (bytes == 0) {
+						pit->second->imeSetCompositionNative(L"", 0);
 					}
 				}
 				ImmReleaseContext(hwnd, imc);
@@ -333,11 +355,14 @@ namespace webview_cef {
 			return 0;
 		}
 		case WM_IME_ENDCOMPOSITION: {
-			auto pit = webviewPlugins.find(hwnd);
+			const bool wasCefComposing = g_cefNativeComposingHwnds.erase(hwnd) > 0;
+			if (!wasCefComposing) {
+				return DefSubclassProc(hwnd, message, wparam, lparam);
+			}
 			if (pit != webviewPlugins.end()) {
 				pit->second->imeFinishCompositionNative();
 			}
-			return DefSubclassProc(hwnd, message, wparam, lparam);
+			return 0;
 		}
 		}
 		return DefSubclassProc(hwnd, message, wparam, lparam);
@@ -404,6 +429,7 @@ namespace webview_cef {
 
 	WebviewCefPlugin::~WebviewCefPlugin() {
         m_plugin = nullptr;
+		g_cefNativeComposingHwnds.erase(m_hwnd);
 		RemoveWindowSubclass(m_hwnd, ImeSubclassProc, kImeSubclassId);
 		bool nowEmpty = false;
 		{

@@ -706,16 +706,28 @@ namespace webview_cef {
 
 	void WebviewPlugin::imeSetCompositionNative(const std::wstring& text, int cursor)
 	{
+		int id = focusedBrowserId();
+		if (id >= 0) {
+			setComposingForBrowser(id, !text.empty());
+		}
 		m_handler->imeSetCompositionNative(text, cursor);
 	}
 
 	void WebviewPlugin::imeCommitTextNative(const std::wstring& text)
 	{
+		int id = focusedBrowserId();
+		if (id >= 0) {
+			setComposingForBrowser(id, false);
+		}
 		m_handler->imeCommitTextNative(text);
 	}
 
 	void WebviewPlugin::imeFinishCompositionNative()
 	{
+		int id = focusedBrowserId();
+		if (id >= 0) {
+			setComposingForBrowser(id, false);
+		}
 		m_handler->imeFinishComposition();
 	}
 
