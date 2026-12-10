@@ -43,10 +43,12 @@ let package = Package(
             ],
             publicHeadersPath: "include",
             cSettings: [
-                .define("WEBVIEW_CEF_GPU_TEXTURE", to: "1")
+                .define("WEBVIEW_CEF_GPU_TEXTURE", to: "1"),
+                .define("NDEBUG", .when(configuration: .release))
             ],
             cxxSettings: [
                 .define("WEBVIEW_CEF_GPU_TEXTURE", to: "1"),
+                .define("NDEBUG", .when(configuration: .release)),
                 .unsafeFlags(["-I\(cefDir)", "-Wno-comma"])
             ],
             linkerSettings: [

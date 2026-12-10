@@ -33,7 +33,13 @@ MACOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"          # .../macos
 REPO_ROOT="$(cd "${MACOS_DIR}/.." && pwd)"           # repo root
 DEST="${MACOS_DIR}/third/cef"                        # where the podspec looks
 DOWNLOAD_CMAKE="${REPO_ROOT}/third/download.cmake"
-BUILD_TYPE="${CEF_WRAPPER_BUILD_TYPE:-Debug}"
+if [ -n "${CEF_WRAPPER_BUILD_TYPE:-}" ]; then
+  BUILD_TYPE="${CEF_WRAPPER_BUILD_TYPE}"
+elif [ "${CONFIGURATION:-}" = "Release" ] || [ "${CONFIGURATION:-}" = "Profile" ]; then
+  BUILD_TYPE="Release"
+else
+  BUILD_TYPE="Debug"
+fi
 CDN="https://cef-builds.spotifycdn.com"
 
 err() { echo "error: $*" >&2; exit 1; }
@@ -206,13 +212,20 @@ verify_archs "${FW_DST}/Versions/A/Chromium Embedded Framework"
 # bundles (embed_cef_helpers.sh clones this into the 5 named .app bundles).
 # It links the wrapper statically; the framework is dlopen'd at runtime
 # (LoadInHelper), so it does not link the framework here.
-echo "==> Building CEF helper executable (${ARCHS[*]})"
+echo "==> Building CEF helper executable (${BUILD_TYPE}, ${ARCHS[*]})"
 arch_flags=()
 for arch in "${ARCHS[@]}"; do
   arch_flags+=(-arch "${arch}")
 done
+helper_flags=()
+if [ "${BUILD_TYPE}" != "Debug" ]; then
+  # Match libcef_dll_wrapper.a's Release ABI (DCHECK_IS_ON() == 0 so
+  # RefCountedThreadSafeBase::~RefCountedThreadSafeBase() is inlined).
+  helper_flags+=(-DNDEBUG -O2)
+fi
 clang++ -std=c++20 -stdlib=libc++ -mmacosx-version-min=12.0 -w \
   "${arch_flags[@]}" \
+  "${helper_flags[@]}" \
   -I "${DEST}" -I "${REPO_ROOT}/common" \
   "${MACOS_DIR}/helper/cef_helper_main.mm" \
   "${DEST}/libcef_dll_wrapper.a" \
