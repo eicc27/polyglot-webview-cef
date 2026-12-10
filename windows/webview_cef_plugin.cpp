@@ -488,9 +488,10 @@ namespace webview_cef {
 		case WM_KEYDOWN:
 		case WM_KEYUP:
 		case WM_CHAR: {
-			if (webviewPlugins.find(hwnd) != webviewPlugins.end()) {
+			auto pit = webviewPlugins.find(hwnd);
+			if (pit != webviewPlugins.end() && pit->second->getAnyBrowserFocused()) {
 				CefKeyEvent keyEvent = getCefKeyEvent(message, wparam, lparam);
-				webviewPlugins[hwnd]->sendKeyEvent(keyEvent);
+				pit->second->sendKeyEvent(keyEvent);
 			}
 			break;
 		}

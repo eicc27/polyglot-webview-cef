@@ -65,10 +65,14 @@ bool WebviewHandler::OnProcessMessageReceived(
 	std::string message_name = message->GetName();
     if (message_name == kFocusedNodeChangedMessage)
     {
-        current_focused_browser_ = browser;
+        auto it = browser_map_.find(browser->GetIdentifier());
+        const bool browserWantsFocus = it != browser_map_.end() && it->second.wants_focus;
+        if (browserWantsFocus) {
+            current_focused_browser_ = browser;
+        }
         bool editable = message->GetArgumentList()->GetBool(0);
         onFocusedNodeChangeMessage(browser->GetIdentifier(), editable);
-        if (editable) {
+        if (editable && browserWantsFocus) {
             onImeCompositionRangeChangedMessage(browser->GetIdentifier(), message->GetArgumentList()->GetInt(1), message->GetArgumentList()->GetInt(2), message->GetArgumentList()->GetInt(3));
         }
     }
@@ -179,6 +183,10 @@ bool WebviewHandler::DoClose(CefRefPtr<CefBrowser> browser) {
 void WebviewHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
     CEF_REQUIRE_UI_THREAD();
     int id = browser->GetIdentifier();
+    if (current_focused_browser_.get() &&
+        current_focused_browser_->GetIdentifier() == id) {
+        current_focused_browser_ = nullptr;
+    }
     auto it = browser_map_.find(id);
     if (it != browser_map_.end()) {
         it->second.browser = nullptr;
@@ -301,6 +309,7 @@ void WebviewHandler::OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame
 }
 
 void WebviewHandler::CloseAllBrowsers(bool force_close) {
+    current_focused_browser_ = nullptr;
     if (browser_map_.empty()){
         return;
     }
@@ -550,6 +559,10 @@ void WebviewHandler::sendKeyEvent(CefKeyEvent& ev)
     if (!browser.get()) {
         return;
     }
+    auto it = browser_map_.find(browser->GetIdentifier());
+    if (it == browser_map_.end() || !it->second.wants_focus) {
+        return;
+    }
     browser->GetHost()->SendKeyEvent(ev);
 }
 
@@ -643,13 +656,26 @@ void WebviewHandler::setClientFocus(int browserId, bool focus)
 {
     auto it = browser_map_.find(browserId);
     if (it==browser_map_.end() || !it->second.browser.get()) {
+        if (!focus && current_focused_browser_.get() &&
+            current_focused_browser_->GetIdentifier() == browserId) {
+            current_focused_browser_ = nullptr;
+        }
         return;
     }
     it->second.wants_focus = focus;
     if (focus) {
+        for (auto& entry : browser_map_) {
+            if (entry.first != browserId) {
+                entry.second.wants_focus = false;
+            }
+        }
+        current_focused_browser_ = it->second.browser;
         // Re-arm the first-frame re-assert (handles a SetFocus that lands before
         // the browser is render/input-ready under external_begin_frame).
         it->second.focus_reasserted = false;
+    } else if (current_focused_browser_.get() &&
+               current_focused_browser_->GetIdentifier() == browserId) {
+        current_focused_browser_ = nullptr;
     }
     it->second.browser->GetHost()->SetFocus(focus);
 }

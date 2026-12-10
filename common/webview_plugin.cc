@@ -520,6 +520,14 @@ namespace webview_cef {
 			int browserId = int(webview_value_get_int(webview_value_get_list_value(values, 0)));
 			if (m_renderers.find(browserId) != m_renderers.end() && m_renderers[browserId] != nullptr) {
 				bool focused = webview_value_get_bool(webview_value_get_list_value(values, 1));
+				if (focused) {
+					for (auto& entry : m_renderers) {
+						if (entry.first != browserId && entry.second != nullptr) {
+							entry.second->isFocused = false;
+							entry.second->composing = false;
+						}
+					}
+				}
 				m_renderers[browserId].get()->isFocused = focused;
 				// Losing focus ends any composition: the OS IME drops marked text,
 				// but CEF's SetFocus(false) does not blur the DOM node, so no
@@ -734,6 +742,9 @@ namespace webview_cef {
 
 	void WebviewPlugin::sendKeyEvent(CefKeyEvent& ev)
 	{
+		if (!getAnyBrowserFocused()) {
+			return;
+		}
 		m_handler->sendKeyEvent(ev);
 		if(ev.type == KEYEVENT_RAWKEYDOWN && ev.windows_key_code == 0x7B && (ev.modifiers & EVENTFLAG_CONTROL_DOWN) != 0){
 			for(auto render : m_renderers){

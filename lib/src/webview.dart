@@ -427,8 +427,9 @@ class WebViewController extends ValueNotifier<bool> {
 
 class WebView extends StatefulWidget {
   final WebViewController controller;
+  final bool autofocus;
 
-  const WebView(this.controller, {super.key});
+  const WebView(this.controller, {super.key, this.autofocus = false});
 
   /// Converts a Flutter [PointerScrollEvent.scrollDelta] (positive = scroll
   /// down/right) into CEF `SendMouseWheelEvent` coordinates (negative = scroll
@@ -509,12 +510,18 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
     super.initState();
     _controller._onFocusedNodeChangeMessage = (editable) {
       _composingText = '';
-      editable ? attachTextInputClient() : detachTextInputClient();
       _controller._focusEditable = editable;
+      if (_focusNode.hasFocus) {
+        editable ? attachTextInputClient() : detachTextInputClient();
+      } else {
+        detachTextInputClient();
+      }
     };
 
     _controller._onImeCompositionRangeChangedMessage = (x, y, height) {
-      final box = _key.currentContext!.findRenderObject() as RenderBox;
+      if (!_focusNode.hasFocus) return;
+      final box = _key.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null) return;
       updateIMEComposionPosition(x.toDouble(), y.toDouble(), height.toDouble(),
           box.localToGlobal(Offset.zero));
     };
@@ -665,11 +672,27 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
   }
 
   @override
+  void dispose() {
+    _composingText = '';
+    detachTextInputClient();
+    if (_controller.value && !_controller._isDisposed) {
+      unawaited(_controller.setClientFocus(false));
+    }
+    _controller._onFocusedNodeChangeMessage = null;
+    _controller._onImeCompositionRangeChangedMessage = null;
+    _controller._onToolTip = null;
+    _controller._onCursorChanged = null;
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Focus(
-      autofocus: true,
+      autofocus: widget.autofocus,
       focusNode: _focusNode,
       canRequestFocus: true,
+      skipTraversal: !widget.autofocus,
       debugLabel: "webview_cef",
       onFocusChange: (focused) {
         _composingText = '';
@@ -680,9 +703,7 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
           }
         } else {
           _controller.setClientFocus(false);
-          if (_controller._focusEditable) {
-            detachTextInputClient();
-          }
+          detachTextInputClient();
         }
       },
       onKeyEvent: _onKeyEvent,
@@ -704,13 +725,7 @@ class WebViewState extends State<WebView> with WebeViewTextInput {
           },
           onPointerDown: (ev) {
             if (!_focusNode.hasFocus) {
-              _controller._onImeCompositionRangeChangedMessage?.call(0, 0, 0);
               _focusNode.requestFocus();
-              Future.delayed(const Duration(milliseconds: 50), () {
-                if (!_focusNode.hasFocus) {
-                  _focusNode.requestFocus();
-                }
-              });
             }
             if (ev.kind == PointerDeviceKind.touch) {
               _controller._sendTouchEvent(_TouchType.down, ev);
