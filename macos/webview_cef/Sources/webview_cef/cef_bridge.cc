@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// relocated bridge for SwiftPM/CocoaPods shared C++ sources.
+
 // Relative import to be able to reuse the C sources.
 #ifndef CefBridge_h
 #define CefBridge_h

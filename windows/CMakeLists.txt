@@ -1,3 +1,6 @@
+# Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+# MSVC /utf-8 flag for CJK code pages and warning fixes.
+
 # The Flutter tooling requires that developers have a version of Visual Studio
 # installed that includes CMake 3.14 or later. You should not increase this
 # version, as doing so will cause the plugin to fail to compile for some

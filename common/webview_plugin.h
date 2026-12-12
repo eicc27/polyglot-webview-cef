@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// popup callback and focus-isolation interface declarations.
+
 #ifndef WEBVIEW_PLUGIN_H
 #define WEBVIEW_PLUGIN_H
 

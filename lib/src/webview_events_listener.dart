@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// PopupRequestedCb listener callback.
+
 import 'package:webview_cef/src/webview.dart';
 
 typedef TitleChangeCb = void Function(String title);

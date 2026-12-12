@@ -1,3 +1,6 @@
+# Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+# updated source layout for SwiftPM/CocoaPods dual support.
+
 #
 # To learn more about a Podspec see http://guides.cocoapods.org/syntax/podspec.html.
 # Run `pod lib lint webview_cef.podspec` to validate before publishing.

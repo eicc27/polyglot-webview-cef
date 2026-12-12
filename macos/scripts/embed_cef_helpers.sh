@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+# framework quoting and SwiftPM helper embedding fixes.
 #
 # Embed the CEF helper sub-process apps into the host application bundle, so CEF
 # runs multi-process on macOS. Invoked as a build phase of the host app's Runner

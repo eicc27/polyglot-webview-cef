@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// unfocused WM_IME_STARTCOMPOSITION pass-through, scroll normalization, and focus guards.
+
 ﻿#include "webview_cef_plugin.h"
 #include "webview_cef_keyevent.h"
 #ifdef WEBVIEW_CEF_GPU_TEXTURE

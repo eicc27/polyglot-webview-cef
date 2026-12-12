@@ -1,4 +1,7 @@
-# WebView CEF
+# WebView CEF (Polyglot Fork)
+
+> **Fork Notice (Apache-2.0 §4(b)):** This repository (`polyglot-acp/polyglot-webview-cef`) is a maintained fork of [`hlwhl/webview_cef`](https://github.com/hlwhl/webview_cef), licensed under the [Apache License, Version 2.0](LICENSE).
+> Key Polyglot modifications beyond upstream `0.6.2` include CDP `remoteDebuggingPort` & proxy configuration, live OSR popup callbacks, macOS Swift Package Manager support alongside CocoaPods, Windows Impeller GPU surface UAF & CJK `/utf-8` / IME focus fixes, wheel/trackpad scroll normalization, and explicit click-to-focus isolation. See [CHANGELOG.md](CHANGELOG.md) for the full list of changes.
 
 <a href="https://pub.dev/packages/webview_cef"><img src="https://img.shields.io/pub/likes/webview_cef?logo=dart" alt="Pub.dev likes"/></a> <a href="https://pub.dev/packages/webview_cef"><img src="https://img.shields.io/pub/points/webview_cef?logo=dart" alt="Pub.dev points"/></a> <a href="https://pub.dev/packages/webview_cef"><img src="https://img.shields.io/pub/v/webview_cef.svg" alt="latest version"/></a> <a href="https://pub.dev/packages/webview_cef"><img src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-blue?logo=flutter" alt="Platform"/></a>
 

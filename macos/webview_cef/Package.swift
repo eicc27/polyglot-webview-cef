@@ -1,4 +1,5 @@
 // swift-tools-version: 5.9
+// Added by Polyglot Contributors (2026): Swift Package Manager manifest (Apache-2.0)
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import Foundation

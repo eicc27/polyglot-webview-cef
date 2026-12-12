@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// CDP remoteDebuggingPort, proxy config, and CefInitialize FlutterError surfacing.
+
 import 'dart:async';
 
 import 'package:flutter/services.dart';

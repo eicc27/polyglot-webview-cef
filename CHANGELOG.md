@@ -1,4 +1,11 @@
-## Unreleased
+## 0.6.2-polyglot (Polyglot Fork of `hlwhl/webview_cef`)
+- **Focus & IME isolation:** Require explicit click to focus CEF, block unfocused key/IME forwarding, and avoid swallowing `WM_IME_STARTCOMPOSITION` on Windows when CEF is unfocused.
+- **CDP, Proxy & Popups:** Expose `remoteDebuggingPort`, proxy configuration, and live OSR popup callbacks; ignore subframe address/load callbacks so iframes cannot overwrite the main tab URL.
+- **macOS SwiftPM & Release builds:** Add Swift Package Manager (`Package.swift`) support alongside CocoaPods, fix framework quoting, and pass `-DNDEBUG` in Release helper builds.
+- **Windows stability & scroll:** Fix GPU surface descriptor UAF on Impeller, guard vsync before `CefInitialize`, pass `/utf-8` to MSVC for CJK code pages, surface `CefInitialize` failures as `FlutterError`, and normalize wheel/trackpad scroll on macOS and Windows.
+- **Apache-2.0 compliance:** Added prominent modification notices on modified upstream files and updated fork metadata.
+
+## Unreleased (Upstream `hlwhl/webview_cef`)
 - Touch input is now delivered to the page as real touch events (`touchstart`/`touchmove`/`touchend`/`touchcancel`) via CEF's touch pipeline instead of synthesised mouse clicks, with multi-touch support. Mouse and other pointer kinds are unchanged.
 
 ## 0.6.2

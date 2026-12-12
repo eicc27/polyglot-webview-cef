@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// GPU texture lifetime and vsync guard declarations.
+
 #ifndef WEBVIEW_CEF_GPU_TEXTURE_H
 #define WEBVIEW_CEF_GPU_TEXTURE_H
 

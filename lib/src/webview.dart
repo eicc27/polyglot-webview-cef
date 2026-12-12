@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// explicit click-to-focus isolation, IME guard, and wheel/trackpad scroll normalization.
+
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';

@@ -1,6 +1,9 @@
 // Copyright (c) 2013 The Chromium Embedded Framework Authors. All rights
 // reserved. Use of this source code is governed by a BSD-style license that
 // can be found in the LICENSE file.
+//
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// OSR popup handling, subframe URL/load guards, and pointer-type warning fixes.
 
 #include "webview_handler.h"
 

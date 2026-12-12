@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// CDP/proxy init options, focus isolation, scroll normalization, and CEF init guards.
+
 #include "webview_plugin.h"
 
 #ifdef OS_MAC

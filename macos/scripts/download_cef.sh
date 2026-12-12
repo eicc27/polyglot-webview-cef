@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+# Release -DNDEBUG helper build flags and SwiftPM path support.
 #
 # Download the official CEF "Standard Distribution" for macOS and prepare
 # macos/third/cef for the CocoaPods build. This is the macOS counterpart of

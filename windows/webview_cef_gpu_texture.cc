@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// GPU surface descriptor UAF fix on Impeller and pre-CefInitialize vsync guard.
+
 #include "webview_cef_gpu_texture.h"
 
 #include <flutter_windows.h>

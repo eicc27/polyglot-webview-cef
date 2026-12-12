@@ -1,3 +1,5 @@
+// Added by Polyglot Contributors (2026): explicit click-to-focus and IME isolation tests (Apache-2.0)
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -4,6 +4,8 @@
 //
 //  Created by Hao Linwei on 2022/8/18.
 //
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// SwiftPM layout relocation, scroll normalization, focus isolation, and Release flags.
 
 #import "CefWrapper.h"
 #import "WebviewCefTexture.h"

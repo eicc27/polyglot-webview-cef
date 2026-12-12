@@ -1,3 +1,6 @@
+# Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+# CocoaPods framework path quoting and SwiftPM compatibility updates.
+
 # webview_cef — macOS multi-process helper installer.
 #
 # Call from your macOS Podfile's post_install hook to make CEF run multi-process.

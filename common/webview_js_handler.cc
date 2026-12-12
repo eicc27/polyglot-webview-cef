@@ -1,3 +1,6 @@
+// Modified by Polyglot Contributors (2026) from hlwhl/webview_cef (Apache-2.0):
+// Clang narrowing warning fix.
+
 #include "webview_js_handler.h"
 #include <atomic>
 
